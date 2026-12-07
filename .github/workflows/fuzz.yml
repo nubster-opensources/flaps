@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # rust-toolchain.toml pins 1.89.0 and outranks the toolchain the setup
+      # rust-toolchain.toml pins 1.94.0 and outranks the toolchain the setup
       # action installs as the default, so libFuzzer would never see nightly.
       # RUSTUP_TOOLCHAIN outranks the file and is the only reliable override.
       RUSTUP_TOOLCHAIN: nightly-2026-07-15

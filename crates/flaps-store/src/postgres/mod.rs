@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use argon2::{Argon2, PasswordHasher, PasswordVerifier, password_hash::phc::PasswordHash};
 use sqlx::{
-    Executor, Pool, Postgres, Transaction,
+    Executor, Pool, Postgres, SqlStr, Transaction,
     migrate::{Migration, MigrationType, Migrator},
 };
 
@@ -528,28 +528,28 @@ fn embedded_migrator() -> Migrator {
                 1,
                 Cow::Borrowed("init"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!("../../migrations/postgres/0001_init.sql")),
+                SqlStr::from_static(include_str!("../../migrations/postgres/0001_init.sql")),
                 false,
             ),
             Migration::new(
                 2,
                 Cow::Borrowed("audit_log"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!("../../migrations/postgres/0002_audit_log.sql")),
+                SqlStr::from_static(include_str!("../../migrations/postgres/0002_audit_log.sql")),
                 false,
             ),
             Migration::new(
                 3,
                 Cow::Borrowed("accounts"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!("../../migrations/postgres/0003_accounts.sql")),
+                SqlStr::from_static(include_str!("../../migrations/postgres/0003_accounts.sql")),
                 false,
             ),
             Migration::new(
                 4,
                 Cow::Borrowed("sdk_key_revocation"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!(
+                SqlStr::from_static(include_str!(
                     "../../migrations/postgres/0004_sdk_key_revocation.sql"
                 )),
                 false,
@@ -558,7 +558,7 @@ fn embedded_migrator() -> Migrator {
                 5,
                 Cow::Borrowed("add_metadata"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!(
+                SqlStr::from_static(include_str!(
                     "../../migrations/postgres/0005_add_metadata.sql"
                 )),
                 false,
@@ -568,9 +568,7 @@ fn embedded_migrator() -> Migrator {
 
     Migrator {
         migrations: Cow::Owned(migrations.clone()),
-        ignore_missing: false,
-        locking: true,
-        no_tx: false,
+        ..Migrator::DEFAULT
     }
 }
 
