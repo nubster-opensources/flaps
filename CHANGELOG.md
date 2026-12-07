@@ -33,8 +33,11 @@ This project adheres to [Semantic Versioning](docs/SEMVER_POLICY.md).
 ### Changed
 
 - Raise the MSRV from Rust 1.88 to 1.89 for the August 2026 fleet baseline and prefer MSRV-compatible dependency versions during Cargo updates.
+- Migrate `sqlx` from 0.8 to 0.9 and raise the MSRV from Rust 1.89 to 1.94, the minimum required by `sqlx` 0.9.
 
 ### Security
+
+- Clear RUSTSEC-2026-0459 (bundled SQLite in `libsqlite3-sys`, now 0.40) and RUSTSEC-2026-0592 (`url`, now 2.5.9) and drop the vulnerable `rsa` crate from the dependency tree.
 
 - Bound the length of login credentials and the size of the login request body.
 - Add a layered pre-authentication budget keyed on the connection address and

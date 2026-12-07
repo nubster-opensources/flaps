@@ -6,7 +6,7 @@
 //! on the hot path.
 //!
 //! Provider note: the `open-feature` Rust provider crate for OFREP is not yet
-//! stable at MSRV 1.89; conformance is validated here through golden JSON
+//! stable at MSRV 1.94; conformance is validated here through golden JSON
 //! response bodies checked against the OFREP 0.3.0 schema expectations.
 
 use std::sync::Arc;
