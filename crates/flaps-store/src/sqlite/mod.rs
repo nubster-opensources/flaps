@@ -519,6 +519,7 @@ where
 /// Avoids the `sqlx/macros` feature (which pulls in `sqlx-mysql` and transitively
 /// the vulnerable `rsa` crate) while keeping migrations in the binary.
 fn embedded_migrator() -> Migrator {
+    use sqlx::SqlSafeStr;
     use std::borrow::Cow;
 
     static MIGRATIONS: std::sync::OnceLock<Vec<Migration>> = std::sync::OnceLock::new();
@@ -528,39 +529,35 @@ fn embedded_migrator() -> Migrator {
                 1,
                 Cow::Borrowed("init"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!("../../migrations/sqlite/0001_init.sql")),
+                include_str!("../../migrations/sqlite/0001_init.sql").into_sql_str(),
                 false,
             ),
             Migration::new(
                 2,
                 Cow::Borrowed("audit_log"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!("../../migrations/sqlite/0002_audit_log.sql")),
+                include_str!("../../migrations/sqlite/0002_audit_log.sql").into_sql_str(),
                 false,
             ),
             Migration::new(
                 3,
                 Cow::Borrowed("accounts"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!("../../migrations/sqlite/0003_accounts.sql")),
+                include_str!("../../migrations/sqlite/0003_accounts.sql").into_sql_str(),
                 false,
             ),
             Migration::new(
                 4,
                 Cow::Borrowed("sdk_key_revocation"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!(
-                    "../../migrations/sqlite/0004_sdk_key_revocation.sql"
-                )),
+                include_str!("../../migrations/sqlite/0004_sdk_key_revocation.sql").into_sql_str(),
                 false,
             ),
             Migration::new(
                 5,
                 Cow::Borrowed("add_metadata"),
                 MigrationType::Simple,
-                Cow::Borrowed(include_str!(
-                    "../../migrations/sqlite/0005_add_metadata.sql"
-                )),
+                include_str!("../../migrations/sqlite/0005_add_metadata.sql").into_sql_str(),
                 false,
             ),
         ]
@@ -568,9 +565,7 @@ fn embedded_migrator() -> Migrator {
 
     Migrator {
         migrations: Cow::Owned(migrations.clone()),
-        ignore_missing: false,
-        locking: true,
-        no_tx: false,
+        ..Migrator::DEFAULT
     }
 }
 

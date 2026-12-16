@@ -14,7 +14,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.94"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/nubster-opensources/flaps"
 homepage = "https://nubster.com"
@@ -40,7 +40,7 @@ semver = "1.0.28"
 tracing = "0.1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "net", "fs", "io-util"] }
 clap = { version = "4", features = ["derive", "env"] }
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "migrate", "json"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "migrate", "json"] }
 hmac = "0.13"
 sha2 = "0.11"
 hex = "0.4"
