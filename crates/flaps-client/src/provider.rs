@@ -22,11 +22,11 @@ use crate::metadata_mapper;
 use crate::reason_mapper;
 use crate::shared::ProviderShared;
 use crate::status::SyncStatus;
-use crate::supervisor::spawn_supervisor;
+use crate::supervisor::{STREAM_IDLE_TIMEOUT, build_stream_client, spawn_supervisor};
 
 /// Default HTTP connect timeout.
 const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-/// Default HTTP request timeout (first byte).
+/// Default HTTP request timeout.
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Default polling interval for the background supervisor.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -49,6 +49,9 @@ pub struct FlapsProviderConfig {
     /// HTTP connect timeout. Defaults to 5 s.
     pub connect_timeout: Duration,
     /// HTTP request timeout. Defaults to 10 s.
+    ///
+    /// Bounds each ruleset fetch, and the opening of the change notification
+    /// stream, but not how long that stream then stays open.
     pub request_timeout: Duration,
     /// Path to write/read the disk snapshot. `None` disables snapshotting.
     pub snapshot_path: Option<PathBuf>,
@@ -57,7 +60,8 @@ pub struct FlapsProviderConfig {
     pub staleness_threshold: Option<Duration>,
     /// Interval for the background polling fallback. Defaults to 5 min.
     pub poll_interval: Duration,
-    /// Initial backoff delay after a failed SSE reconnect. Defaults to 1 s.
+    /// Initial backoff delay after a failed SSE reconnect or ruleset fetch.
+    /// Defaults to 1 s.
     pub backoff_base: Duration,
     /// Maximum backoff delay. Defaults to 30 s.
     pub backoff_max: Duration,
@@ -98,6 +102,7 @@ impl FlapsProviderConfig {
 pub struct FlapsProvider {
     config: FlapsProviderConfig,
     http_client: reqwest::Client,
+    stream_client: reqwest::Client,
     shared: Arc<ProviderShared>,
     metadata: ProviderMetadata,
     task: Option<JoinHandle<()>>,
@@ -117,10 +122,13 @@ impl FlapsProvider {
             .timeout(config.request_timeout)
             .build()
             .unwrap_or_default();
+        let stream_client =
+            build_stream_client(config.connect_timeout, STREAM_IDLE_TIMEOUT).unwrap_or_default();
 
         Self {
             config,
             http_client,
+            stream_client,
             shared: Arc::new(ProviderShared::new()),
             metadata: ProviderMetadata::new("flaps"),
             task: None,
@@ -218,6 +226,7 @@ impl FeatureProvider for FlapsProvider {
         // Step 2: spawn the background supervisor (SSE + polling fallback).
         let handle = spawn_supervisor(
             self.http_client.clone(),
+            self.stream_client.clone(),
             self.config.clone(),
             Arc::clone(&self.shared),
         );

@@ -35,6 +35,13 @@ This project adheres to [Semantic Versioning](docs/SEMVER_POLICY.md).
 - Raise the MSRV from Rust 1.88 to 1.89 for the August 2026 fleet baseline and prefer MSRV-compatible dependency versions during Cargo updates.
 - Raise the MSRV from Rust 1.89 to 1.94, required by `sqlx` 0.9.
 
+### Fixed
+
+- The client no longer drops its change notification stream every `request_timeout`, which
+  caused a permanent reconnect and refetch loop (#215).
+- The client retries a failed ruleset fetch with backoff instead of waiting for the next
+  poll, so a kill switch is not delayed by a transient error (#215).
+
 ### Security
 
 - Upgrade `sqlx` to 0.9 and the bundled SQLite (`libsqlite3-sys` 0.40) to fix CVE-2026-119375
