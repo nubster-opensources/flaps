@@ -16,6 +16,7 @@
 //! observe a version that is equal to or greater than the one announced in the
 //! event; it can never see a stale entry.
 
+use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
@@ -203,8 +204,12 @@ type BoxedEventStream = Pin<Box<dyn Stream<Item = Result<Event, std::convert::In
 /// cancellation, and server shutdown - because axum drops the response body
 /// (and therefore this stream) in every one of those cases. No explicit
 /// completion callback is needed or used.
+///
+/// The stream ends as soon as `shutdown` completes: the broadcast channel stays
+/// open for as long as the server runs, so it never ends the stream by itself.
 struct QuotaBoundStream {
     inner: BoxedEventStream,
+    shutdown: Pin<Box<dyn Future<Output = ()> + Send>>,
     _permit: SseSubscriptionGuard,
 }
 
@@ -212,6 +217,9 @@ impl Stream for QuotaBoundStream {
     type Item = Result<Event, std::convert::Infallible>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        if self.shutdown.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(None);
+        }
         self.inner.as_mut().poll_next(cx)
     }
 }
@@ -233,6 +241,10 @@ impl Stream for QuotaBoundStream {
 /// If a subscriber cannot keep up with the broadcast buffer, lagged ticks are
 /// skipped silently. The client should re-sync via `GET /sync/v1/ruleset` after
 /// reconnecting.
+///
+/// ## Server shutdown
+/// The stream ends when [`AppState::stream_shutdown`] begins, so that an open
+/// subscription does not block a graceful shutdown.
 ///
 /// ## Concurrency quota (issue #111)
 /// Active subscriptions are bounded per SDK key and globally by
@@ -328,6 +340,7 @@ pub async fn get_events<S: Store>(
     //    body (for any reason) drops this value and releases the permit.
     let bound_stream = QuotaBoundStream {
         inner: Box::pin(stream),
+        shutdown: Box::pin(state.stream_shutdown.wait()),
         _permit: permit,
     };
 

@@ -18,6 +18,7 @@ use crate::preauth::budget::{PreAuthBudget, PreAuthBudgetConfig};
 use crate::preauth::password_pool::PasswordVerificationPool;
 use crate::rate_limit::{RateLimitConfig, RateLimiter};
 use crate::sse_quota::{SseQuota, SseQuotaConfig};
+use crate::stream_shutdown::StreamShutdown;
 use crate::sync::SyncEvent;
 
 /// Bundles every store capability the server requires.
@@ -171,6 +172,8 @@ pub struct AppState<S: Store> {
     /// Concurrency quota bounding live `GET /sync/v1/events` subscriptions,
     /// per SDK key and globally (see issue #111).
     pub sse_quota: Arc<SseQuota>,
+    /// Ends the open `GET /sync/v1/events` streams when the server shuts down.
+    pub stream_shutdown: StreamShutdown,
     /// Per-project mutation locks, keyed by project.
     ///
     /// See [`Self::lock_project`] for the concurrency contract and the
@@ -222,6 +225,7 @@ impl<S: Store> AppState<S> {
                 max_global: DEFAULT_MAX_SSE_SUBSCRIPTIONS_GLOBAL,
                 max_per_key: DEFAULT_MAX_SSE_SUBSCRIPTIONS_PER_KEY,
             })),
+            stream_shutdown: StreamShutdown::default(),
             mutation_locks: Arc::new(StdMutex::new(HashMap::new())),
         })
     }
@@ -267,6 +271,7 @@ impl<S: Store> AppState<S> {
                 max_global: DEFAULT_MAX_SSE_SUBSCRIPTIONS_GLOBAL,
                 max_per_key: DEFAULT_MAX_SSE_SUBSCRIPTIONS_PER_KEY,
             })),
+            stream_shutdown: StreamShutdown::default(),
             mutation_locks: Arc::new(StdMutex::new(HashMap::new())),
         })
     }

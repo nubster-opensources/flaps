@@ -43,6 +43,9 @@ This project adheres to [Semantic Versioning](docs/SEMVER_POLICY.md).
   poll, so a kill switch is not delayed by a transient error (#215).
 - Admin mutations now run to completion when the client disconnects, so a committed change
   (a kill switch in particular) always reaches the served ruleset (#213).
+- `flapsd` now shuts down while event stream clients are connected: open streams end and
+  in-flight requests get 8 seconds to finish (#216).
+- `flapsd` now handles `SIGTERM` as a graceful shutdown, like Ctrl+C (#216).
 
 ### Security
 

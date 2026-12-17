@@ -113,6 +113,8 @@ the event stream.
   connection being torn down; skipping is not fatal because the client's
   periodic re-sync via `GET /sync/v1/ruleset` will catch up regardless of how
   many intermediate versions it missed.
+- The server ends every open stream when it shuts down. A client treats this
+  like any other disconnection: it reconnects with backoff and re-syncs.
 
 ### 3.4 Concurrency quota
 
