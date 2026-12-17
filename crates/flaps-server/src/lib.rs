@@ -13,6 +13,7 @@ pub mod recompile;
 pub mod routes;
 pub mod sse_quota;
 pub mod state;
+pub mod stream_shutdown;
 pub mod sync;
 
 use axum::{

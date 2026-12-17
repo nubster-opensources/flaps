@@ -12,7 +12,6 @@ use std::sync::Arc;
 use anyhow::{Context as _, Result};
 use clap::Parser;
 use flaps_server::{
-    build_router,
     rate_limit::{RateLimitConfig, RateLimiter},
     sse_quota::{SseQuota, SseQuotaConfig},
     state::{AppState, Store},
@@ -23,6 +22,8 @@ use tokio::net::TcpListener;
 use flapsd_lib::{
     bootstrap::{bootstrap_admin_once, connect_store_with_retry, warm_up_cache},
     config::{Config, read_pepper},
+    serve::{DRAIN_TIMEOUT, serve},
+    termination::termination_signal,
 };
 
 /// Command-line arguments for `flapsd`.
@@ -180,6 +181,8 @@ async fn boot<S: flaps_server::state::Store>(
         .await
         .context("bootstrapping admin account")?;
 
+    let termination = termination_signal().context("listening for termination signals")?;
+
     let bind_addr = config.socket_addr().context("resolving bind address")?;
     let listener = TcpListener::bind(bind_addr)
         .await
@@ -187,21 +190,9 @@ async fn boot<S: flaps_server::state::Store>(
 
     tracing::info!(%bind_addr, "flapsd listening");
 
-    // `into_make_service_with_connect_info` is what makes the connection
-    // address reachable by the per-address budget layer. Without it every
-    // request degrades to `ClientAddress::Unknown` and shares one bucket.
-    axum::serve(
-        listener,
-        build_router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .with_graceful_shutdown(async {
-        let _ = tokio::signal::ctrl_c().await;
-        tracing::info!("received shutdown signal; draining connections");
-    })
-    .await
-    .context("HTTP server error")?;
-
-    Ok(())
+    serve(listener, state, termination, DRAIN_TIMEOUT)
+        .await
+        .context("HTTP server error")
 }
 
 #[cfg(test)]
@@ -213,6 +204,7 @@ mod tests {
         http::{Request, StatusCode},
     };
     use flaps_domain::{Environment, EnvironmentKey, ManagedBy, Project, ProjectKey, SdkKeyKind};
+    use flaps_server::build_router;
     use flaps_store::{
         KeyHasher, NewSdkKey, SdkKeyScope,
         repository::{EnvironmentRepository as _, ProjectRepository as _, SdkKeyRepository as _},

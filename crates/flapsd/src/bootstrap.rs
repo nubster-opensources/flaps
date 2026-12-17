@@ -1,13 +1,4 @@
 //! Boot-time helpers: store connection with retry, cache warm-up, admin bootstrap.
-//!
-//! # Graceful shutdown and SSE streams (AC#4)
-//!
-//! The daemon uses `axum::serve(...).with_graceful_shutdown(ctrl_c())` to stop
-//! accepting new connections when `CTRL+C` is received. Once `main` returns, the
-//! `broadcast::Sender<SyncEvent>` held in `AppState` is dropped. Every active SSE
-//! handler that holds a `broadcast::Receiver` sees `RecvError::Closed`, terminates
-//! its stream, and closes the HTTP response body. This ensures all SSE clients
-//! disconnect cleanly without requiring explicit fan-out shutdown logic.
 
 use std::{future::Future, pin::Pin, time::Duration};
 
@@ -672,27 +663,6 @@ mod tests {
         assert!(
             json["value"].is_null(),
             "disabled flag must omit value, got: {json}"
-        );
-    }
-
-    // -- AC#4 shutdown: broadcast bus --
-
-    #[tokio::test]
-    async fn shutdown_broadcast_sender_drop_closes_receiver() {
-        use flaps_server::sync::SyncEvent;
-        use tokio::sync::broadcast;
-
-        let (tx, mut rx) = broadcast::channel::<SyncEvent>(16);
-        // Drop the sender to simulate the AppState being dropped on shutdown.
-        drop(tx);
-        // The receiver must observe RecvError::Closed.
-        let result = rx.recv().await;
-        assert!(
-            matches!(
-                result,
-                Err(tokio::sync::broadcast::error::RecvError::Closed)
-            ),
-            "receiver must see Closed when sender is dropped"
         );
     }
 }

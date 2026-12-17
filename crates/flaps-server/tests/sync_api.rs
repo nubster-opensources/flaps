@@ -527,6 +527,36 @@ async fn events_200_server_key_opens_stream() {
     );
 }
 
+/// Shutdown: a stream that is already open ends, and so does one opened after
+/// the shutdown has begun (a request that was in flight at that moment).
+#[tokio::test]
+async fn events_streams_end_when_the_shutdown_begins() {
+    let (app, state, server_key) = make_app_with_ruleset(FLAGD_DOC).await;
+    let open_stream = app.clone().oneshot(events_req(&server_key)).await.unwrap();
+    assert_eq!(open_stream.status(), StatusCode::OK);
+
+    state.stream_shutdown.begin();
+    let late_stream = app.oneshot(events_req(&server_key)).await.unwrap();
+    assert_eq!(late_stream.status(), StatusCode::OK);
+
+    for (name, stream) in [("open", open_stream), ("late", late_stream)] {
+        let body = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            stream.into_body().collect(),
+        )
+        .await
+        .unwrap_or_else(|_| panic!("the {name} stream must end"))
+        .unwrap()
+        .to_bytes();
+        assert!(body.is_empty(), "the {name} stream must carry no event");
+    }
+    assert_eq!(
+        state.sse_quota.active_subscriptions(),
+        0,
+        "ended streams must release their quota permits"
+    );
+}
+
 /// e2e: a subscriber connected before a mutation receives the event, then
 /// re-sync via GET /sync/v1/ruleset returns the new version.
 ///
