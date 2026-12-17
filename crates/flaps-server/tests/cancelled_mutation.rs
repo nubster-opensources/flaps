@@ -35,7 +35,6 @@ use tokio::time::{sleep, timeout};
 use tower::ServiceExt as _;
 
 const ADMIN_USER: &str = "test-admin";
-const ADMIN_PASSWORD: &str = "test-admin-password";
 
 const PROJECT_URI: &str = "/projects/proj";
 const ENVIRONMENT_URI: &str = "/projects/proj/environments/prod";
@@ -45,6 +44,13 @@ const CONFIG_URI: &str = "/projects/proj/flags/checkout/environments/prod/config
 
 /// Upper bound on any awaited outcome; only ever elapses on failure.
 const DEADLINE: Duration = Duration::from_secs(5);
+
+/// Generates a throwaway admin password, so that none is hard-coded.
+fn random_password() -> String {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes).expect("test RNG must be available");
+    hex::encode(bytes)
+}
 
 struct Harness {
     app: axum::Router,
@@ -128,11 +134,12 @@ async fn make_harness() -> Harness {
     let store = SqliteStore::in_memory(KeyHasher::new(b"cancelled-mutation-test-pepper-32"))
         .await
         .expect("in-memory store");
-    bootstrap_admin(&store, ADMIN_USER, ADMIN_PASSWORD)
+    let password = random_password();
+    bootstrap_admin(&store, ADMIN_USER, &password)
         .await
         .expect("bootstrap admin");
     let account = store
-        .verify_credentials(ADMIN_USER, ADMIN_PASSWORD)
+        .verify_credentials(ADMIN_USER, &password)
         .await
         .unwrap()
         .expect("admin account");
