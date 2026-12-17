@@ -44,7 +44,7 @@ use tokio::time::timeout;
 
 const PROJECT: &str = "reconnect-proj";
 const ENVIRONMENT: &str = "reconnect-env";
-const SDK_SECRET: &str = "s-reconnect-quota-test-server-key-0123456789";
+const SDK_SECRET: &str = "sv_4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c";
 
 /// Counts `GET /sync/v1/events` requests as they arrive, independent of the
 /// response the handler produces.
@@ -170,6 +170,12 @@ async fn quota_rejection_backs_off_instead_of_spinning() {
     // background supervisor then repeatedly tries and fails to open the SSE
     // stream. Let it run for a fixed window and measure throughput.
     tokio::time::sleep(Duration::from_millis(500)).await;
+
+    // Without this, a rejected SDK key would pass for a quota rejection.
+    assert!(
+        provider.sync_status().version.is_some(),
+        "the SDK key must be accepted, so that only the quota rejects the stream"
+    );
 
     let attempts = counter.load(Ordering::Relaxed);
 
