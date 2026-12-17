@@ -251,6 +251,11 @@ Two consequences follow directly from this:
   environment (for example, two different flags' configs) both end up
   reflected in the ruleset once both requests complete.
 
+A client that disconnects does not interrupt its mutation: once the server has
+received the request, it runs to completion, cache update and sync event
+included. A missing response therefore says nothing about the outcome; read the
+resource back before retrying.
+
 This is an in-process guarantee: it holds across concurrent requests handled
 by one `flapsd` instance, which is the only supported topology today (each
 instance owns its own cache and event stream). It does not coordinate writes
