@@ -35,6 +35,11 @@ This project adheres to [Semantic Versioning](docs/SEMVER_POLICY.md).
 - Raise the MSRV from Rust 1.88 to 1.89 for the August 2026 fleet baseline and prefer MSRV-compatible dependency versions during Cargo updates.
 - Raise the MSRV from Rust 1.89 to 1.94, required by `sqlx` 0.9.
 
+### Fixed
+
+- Admin mutations now run to completion when the client disconnects, so a committed change
+  (a kill switch in particular) always reaches the served ruleset (#213).
+
 ### Security
 
 - Upgrade `sqlx` to 0.9 and the bundled SQLite (`libsqlite3-sys` 0.40) to fix CVE-2026-119375

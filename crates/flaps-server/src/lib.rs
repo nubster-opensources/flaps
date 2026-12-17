@@ -6,6 +6,7 @@
 pub mod auth;
 pub mod error;
 pub mod etag;
+pub mod mutation_completion;
 pub mod preauth;
 pub mod rate_limit;
 pub mod recompile;
@@ -17,9 +18,11 @@ pub mod sync;
 use axum::{
     Router,
     extract::DefaultBodyLimit,
+    middleware::from_fn,
     routing::{delete, get, post, put},
 };
 
+use mutation_completion::complete_mutation;
 use routes::{
     auth::post_login,
     environment::{delete_environment, get_environment, list_environments, put_environment},
@@ -42,13 +45,6 @@ use sync::{get_events, get_ruleset};
 ///   - SDK: requires a valid SDK key (`Authorization: Bearer <key>`), rate-limited.
 pub fn build_router<S: Store>(state: AppState<S>) -> Router {
     Router::<AppState<S>>::new()
-        // ---- Public ----
-        .route(
-            "/login",
-            post(post_login::<S>).layer(DefaultBodyLimit::max(
-                crate::preauth::limits::MAX_LOGIN_BODY_BYTES,
-            )),
-        )
         // ---- Admin: CRUD (projects, environments, flags, segments, configs) ----
         .route("/projects", get(list_projects::<S>))
         .route("/projects/{project}", get(get_project::<S>))
@@ -111,6 +107,16 @@ pub fn build_router<S: Store>(state: AppState<S>) -> Router {
         .route(
             "/projects/{project}/environments/{env}/keys/{prefix}",
             delete(delete_sdk_key::<S>),
+        )
+        // Covers the admin routes above, and only them: a layer applies to the
+        // routes already added, so a new admin route belongs above this line.
+        .route_layer(from_fn(complete_mutation))
+        // ---- Public ----
+        .route(
+            "/login",
+            post(post_login::<S>).layer(DefaultBodyLimit::max(
+                crate::preauth::limits::MAX_LOGIN_BODY_BYTES,
+            )),
         )
         // ---- SDK ----
         .route("/sdk/whoami", get(get_whoami::<S>))
