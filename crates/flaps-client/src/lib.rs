@@ -21,6 +21,7 @@ mod coerce;
 mod context_mapper;
 mod metadata_mapper;
 mod reason_mapper;
+mod refresh;
 mod shared;
 mod snapshot;
 mod sse;

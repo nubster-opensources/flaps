@@ -37,6 +37,10 @@ This project adheres to [Semantic Versioning](docs/SEMVER_POLICY.md).
 
 ### Fixed
 
+- The client no longer drops its change notification stream every `request_timeout`, which
+  caused a permanent reconnect and refetch loop (#215).
+- The client retries a failed ruleset fetch with backoff instead of waiting for the next
+  poll, so a kill switch is not delayed by a transient error (#215).
 - Admin mutations now run to completion when the client disconnects, so a committed change
   (a kill switch in particular) always reaches the served ruleset (#213).
 

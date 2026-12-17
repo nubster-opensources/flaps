@@ -102,8 +102,9 @@ the event stream.
 
 ### 3.3 Keep-alive, filtering, and lag
 
-- The connection sends periodic keep-alive comments so intermediaries do not
-  time it out.
+- The connection sends a keep-alive comment every 15 seconds when idle, so
+  intermediaries do not time it out. A client may treat a stream that stays
+  silent for several of these intervals as dead, and reconnect.
 - Events are filtered server-side to the `(project, environment)` scope bound
   to the caller's SDK key; a subscriber never sees another environment's
   notifications.
