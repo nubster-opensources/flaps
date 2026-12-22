@@ -60,7 +60,7 @@ jobs:
         if: steps.scope.outputs.in-scope == 'true'
         with:
           toolchain: nightly-2026-07-15
-      - uses: Swatinem/rust-cache@c8037a86dde8214a8310e9f54a8fc61ab362aa31 # v2
+      - uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2
         if: steps.scope.outputs.in-scope == 'true'
         with:
           key: fuzz
