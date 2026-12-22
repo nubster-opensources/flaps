@@ -7,15 +7,18 @@ use axum::{
 };
 use flaps_server::{
     bootstrap_admin, build_router,
-    state::{AppState, DEFAULT_PREAUTH_PER_CLIENT_CAPACITY},
+    preauth::budget::{PreAuthBudget, PreAuthBudgetConfig},
+    rate_limit::RateLimitConfig,
+    state::{AppState, DEFAULT_PREAUTH_GLOBAL_CAPACITY, DEFAULT_PREAUTH_PER_CLIENT_CAPACITY},
 };
 use flaps_store::{hash::KeyHasher, sqlite::SqliteStore};
+use std::sync::Arc;
 use tower::ServiceExt as _;
 
 const ADMIN_USER: &str = "preauth-admin";
 const ADMIN_PASS: &str = "preauth-admin-password";
 
-async fn make_app() -> axum::Router {
+async fn make_state() -> AppState<SqliteStore> {
     let hasher = KeyHasher::new(b"00000000000000000000000000000000".to_vec());
     let store = SqliteStore::in_memory(hasher)
         .await
@@ -23,7 +26,34 @@ async fn make_app() -> axum::Router {
     bootstrap_admin(&store, ADMIN_USER, ADMIN_PASS)
         .await
         .expect("bootstrap admin");
-    build_router(AppState::new(store).expect("test RNG must be available"))
+    AppState::new(store).expect("test RNG must be available")
+}
+
+async fn make_app() -> axum::Router {
+    build_router(make_state().await)
+}
+
+/// Same app with the default pre-auth capacities but practically no refill.
+///
+/// The default per-client budget regains one attempt per second. When a slow
+/// runner needs about that long to verify one password, a sequential flood
+/// never drains it and the throttle never shows. Without refill, the outcome
+/// depends on the number of attempts only, not on their speed.
+async fn make_app_without_preauth_refill() -> axum::Router {
+    let layer = |capacity| RateLimitConfig {
+        enabled: true,
+        capacity,
+        refill_per_second: 0.000_001,
+    };
+    let mut state = make_state().await;
+    state.preauth_budget = Arc::new(
+        PreAuthBudget::new(PreAuthBudgetConfig {
+            global: layer(DEFAULT_PREAUTH_GLOBAL_CAPACITY),
+            per_client: layer(DEFAULT_PREAUTH_PER_CLIENT_CAPACITY),
+        })
+        .expect("test RNG must be available"),
+    );
+    build_router(state)
 }
 
 fn login_request(username: &str, password: &str) -> Request<Body> {
@@ -100,7 +130,7 @@ async fn a_normal_login_still_succeeds() {
 async fn rotating_usernames_are_throttled_at_the_login_route() {
     // Without the address layer, each fresh username starts with a full
     // bucket and this flood never meets any resistance.
-    let app = make_app().await;
+    let app = make_app_without_preauth_refill().await;
     let mut statuses = Vec::new();
 
     for attempt in 0..64 {
@@ -123,7 +153,7 @@ async fn rotating_usernames_are_throttled_at_the_login_route() {
 
 #[tokio::test]
 async fn a_throttled_login_advertises_a_retry_delay() {
-    let app = make_app().await;
+    let app = make_app_without_preauth_refill().await;
 
     let mut throttled = None;
     for attempt in 0..64 {
